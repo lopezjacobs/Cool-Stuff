@@ -1,0 +1,148 @@
+
+---
+title: "Kickstarter Project Analysis"
+author: "Vicente Lopez-Jacobs"
+date: today
+format:
+  html:
+    embed-resources: true
+---
+
+## Background
+
+Kickstarter is a crowdfunding site where creators pitch projects and set a funding goal. Users pledge support, and if a project reaches its funding goal, it receives the pledged money. If it does not reach the goal, backers are not charged and the project receives no funding.
+
+## Loading Libraries
+
+```{r}
+#| warning: false
+library(dplyr)
+library(ggplot2)
+```
+
+## Loading Data
+
+```{r}
+Sys.setlocale("LC_ALL", "English")
+
+ks <- read.csv("ks-projects-201801.csv", stringsAsFactors = FALSE)
+
+glimpse(ks)
+```
+
+## Processing Data
+
+```{r}
+ks <- ks %>%
+  mutate(
+    deadline_date = as.Date(deadline),
+    launched_date = as.Date(launched),
+    deadline_year = format(deadline_date, "%Y"),
+    launched_year = format(launched_date, "%Y")
+  )
+
+glimpse(ks)
+```
+
+## Initial Calculations
+
+```{r}
+n_projects <- nrow(ks)
+n_success <- sum(ks$state == "successful", na.rm = TRUE)
+n_failed  <- sum(ks$state == "failed", na.rm = TRUE)
+pct_failed <- 100 * (n_failed / n_projects)
+
+n_projects
+n_success
+n_failed
+pct_failed
+```
+
+In this dataset there are `r n_projects` total projects. Of these, `r n_success` are marked as successful and `r n_failed` are marked as failed. That means about `r round(pct_failed, 2)`% of projects are labeled failed.
+
+## Biggest Non-Success
+
+```{r}
+biggest_non_success <- ks %>%
+  filter(state != "successful") %>%
+  filter(usd_pledged_real == max(usd_pledged_real, na.rm = TRUE)) %>%
+  select(name, state, usd_pledged_real, usd_goal_real, currency, country, category, main_category) %>%
+  distinct()
+
+biggest_non_success
+```
+
+**Wikipedia summary:**  
+(Replace this text after looking up the project name shown above.)
+
+## Project State
+
+```{r}
+state_counts <- ks %>%
+  group_by(state) %>%
+  summarize(count = n()) %>%
+  arrange(desc(count))
+
+state_counts
+```
+
+```{r}
+ggplot(state_counts, aes(x = state, y = count)) +
+  geom_col() +
+  labs(
+    title = "Number of Kickstarter Projects by State",
+    x = "Project State",
+    y = "Number of Projects"
+  ) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+**Observation:**  
+(Write at least one observation about this chart.)
+
+## Yearly Summary
+
+```{r}
+year_summary <- ks %>%
+  filter(!is.na(launched_year)) %>%
+  group_by(launched_year) %>%
+  summarize(
+    count = n(),
+    n_success = sum(state == "successful", na.rm = TRUE),
+    n_failed = sum(state == "failed", na.rm = TRUE),
+    percent_success = ifelse((n_success + n_failed) > 0,
+                             100 * n_success / (n_success + n_failed),
+                             NA_real_),
+    median_usd_pledged_real = median(usd_pledged_real, na.rm = TRUE)
+  ) %>%
+  arrange(launched_year)
+
+print(year_summary)
+```
+
+```{r}
+ggplot(year_summary, aes(x = launched_year, y = percent_success)) +
+  geom_col() +
+  labs(
+    title = "Percent Successful Projects by Launch Year",
+    x = "Launch Year",
+    y = "Percent Success (%)"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+**Explanation of choices:**  
+(Explain why you chose launched_year, how you calculated percent_success, and why you chose median pledge.)
+
+**Yearly Observation:**  
+(Write at least one observation about the yearly trends.)
+
+## Unusual Data Values
+
+- Why you think these values are unusual or missing:  
+- One guess about what they might mean:  
+- One follow-up question for dataset creators:  
+
+## Output
+
+Render this document to HTML and submit the rendered `.html` file.
